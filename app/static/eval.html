@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>评测报告 — 问数·太湖</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+  // 提前应用已保存主题，避免首屏闪烁（默认深色）
+  (function () {
+    if (localStorage.getItem('wenshu-theme') === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  })();
+</script>
+<style>
+  :root {
+    --bg:#0d1418; --panel:#141f25; --panel-2:#18262e; --line:#22333d;
+    --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; --warn:#e6a23c; --err:#e06c6c;
+    --code-bg:#0b1216; --code-text:#bfe8dc; --hover:#16232a;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg:#f3f6f7; --panel:#ffffff; --panel-2:#eef3f5; --line:#d5e0e5;
+    --text:#1b2a30; --sub:#5c717a; --accent:#0f9d7a; --warn:#b0741a; --err:#c94a4a;
+    --code-bg:#eef3f5; --code-text:#0e5a47; --hover:#f2f7f8;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif; transition:background .2s, color .2s; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; color:var(--accent); }
+  header span { font-size:12px; color:var(--sub); }
+  nav { margin-left:auto; display:flex; align-items:center; gap:14px; font-size:13px; }
+  nav a { color:var(--sub); text-decoration:none; }
+  nav a:hover, nav a.active { color:var(--accent); }
+  main { max-width:1280px; margin:0 auto; padding:20px 16px 60px; }
+  .cards { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0; }
+  .card .label { font-size:12px; color:var(--sub); }
+  .card .value { font-size:26px; font-weight:bold; color:var(--accent); margin-top:4px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; font-size:13px; color:var(--sub); }
+  select, input[type=text], button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; }
+  input[type=text] { min-width:220px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  .theme-btn { border-radius:999px; padding:4px 12px; font-size:12px; color:var(--sub); white-space:nowrap; }
+  #chart { width:100%; height:260px; background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:16px; }
+  .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  table { border-collapse:collapse; width:100%; font-size:13px; min-width:1000px; }
+  th, td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--panel-2); color:var(--sub); font-weight:normal; white-space:nowrap; }
+  tr:hover td { background:var(--hover); }
+  td.num { text-align:right; white-space:nowrap; }
+  .badge { display:inline-block; padding:1px 8px; border:1px solid var(--line); border-radius:999px; font-size:12px; white-space:nowrap; }
+  .badge.pass { color:var(--accent); border-color:var(--accent); }
+  .badge.fail { color:var(--err); border-color:var(--err); }
+  .badge.manual { color:var(--warn); border-color:var(--warn); }
+  pre { margin:6px 0 0; background:var(--code-bg); padding:8px; border-radius:6px; overflow:auto; color:var(--code-text); font-size:12px; max-height:200px; white-space:pre-wrap; }
+  details summary { cursor:pointer; color:var(--sub); }
+  .answer { white-space:pre-wrap; line-height:1.6; max-width:420px; }
+  .empty { text-align:center; color:var(--sub); padding:40px 0; }
+
+  /* 移动端适配 */
+  @media (max-width: 900px) {
+    .cards { grid-template-columns:repeat(2,1fr); gap:10px; }
+    .cards .card:first-child { grid-column:1 / -1; }
+    main { padding:14px 10px 40px; }
+    header { padding:12px 14px; gap:8px 12px; }
+    nav { margin-left:0; width:100%; }
+    #chart { height:220px; }
+  }
+  @media (max-width: 640px) {
+    header h1 { font-size:16px; }
+    header span { font-size:11px; }
+    .card { padding:10px 12px; }
+    .card .value { font-size:20px; }
+    .toolbar { gap:8px; font-size:12px; }
+    .toolbar label { display:flex; flex-direction:column; gap:4px; flex:1 1 45%; }
+    select { width:100%; font-size:16px; padding:8px 10px; }
+    #f-search { flex:1 1 100%; min-width:0; width:100%; font-size:16px; padding:8px 10px; }
+    button { padding:8px 14px; }
+    .theme-btn { font-size:13px; padding:6px 12px; }
+    th, td { padding:6px 7px; font-size:12px; }
+    table { min-width:900px; }
+    .answer { max-width:260px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>问数·太湖</h1>
+  <span>评测报告 · 20 题评测集 · 自动判定 + 人工复核</span>
+  <nav>
+    <a href="/">问答</a>
+    <a href="/audit">审计日志</a>
+    <a href="/eval" class="active">评测报告</a>
+    <button id="theme-toggle" class="theme-btn" type="button">切换浅色</button>
+  </nav>
+</header>
+
+<main>
+  <div class="cards">
+    <div class="card"><div class="label">评测题数</div><div class="value" id="s-total">-</div></div>
+    <div class="card"><div class="label">自动判定通过率</div><div class="value" id="s-rate">-</div></div>
+    <div class="card"><div class="label">自动判定通过</div><div class="value" id="s-auto">-</div></div>
+    <div class="card"><div class="label">人工判定通过</div><div class="value" id="s-manual">-</div></div>
+    <div class="card"><div class="label">平均耗时 (ms)</div><div class="value" id="s-avg">-</div></div>
+  </div>
+
+  <div id="chart"></div>
+
+  <div class="toolbar">
+    <label>题型
+      <select id="f-type"><option value="">全部</option></select>
+    </label>
+    <label>判定
+      <select id="f-verdict">
+        <option value="">全部</option>
+        <option value="pass">通过</option>
+        <option value="fail">未通过</option>
+      </select>
+    </label>
+    <input id="f-search" type="text" placeholder="搜索题目 / 期望答案关键词" />
+    <span id="tip"></span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>问题</th><th>题型</th><th>难度</th><th>期望答案</th>
+          <th>意图</th><th>选图</th><th>耗时 (ms)</th><th>自动判定</th><th>人工判定</th><th>回答 / SQL</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="11" class="empty">加载中…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const THEME_KEY = 'wenshu-theme';
+let allRows = [], summary = null, chart = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function applyTheme(theme) {
+  if (theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  localStorage.setItem(THEME_KEY, theme);
+  $('theme-toggle').textContent = theme === 'light' ? '切换深色' : '切换浅色';
+  if (allRows.length) renderChart();
+}
+
+$('theme-toggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+});
+
+function verdictBadge(v, isManual) {
+  if (!v) return isManual ? '<span class="badge manual">人工</span>' : '-';
+  const cls = v === 'pass' ? 'pass' : 'fail';
+  return `<span class="badge ${cls}">${esc(v)}</span>`;
+}
+
+function render() {
+  const ft = $('f-type').value, fv = $('f-verdict').value;
+  const kw = $('f-search').value.trim().toLowerCase();
+  const rows = allRows.filter(r => {
+    if (ft && r.type !== ft) return false;
+    if (fv === 'pass' && !r.passed) return false;
+    if (fv === 'fail' && r.passed) return false;
+    if (kw && !(r.question + ' ' + r.expected_answer).toLowerCase().includes(kw)) return false;
+    return true;
+  });
+
+  const tb = $('tbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="11" class="empty">没有符合条件的题目</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(r => `<tr>
+    <td class="num">${r.id}</td>
+    <td>${esc(r.question)}</td>
+    <td><span class="badge">${esc(r.type)}</span></td>
+    <td>${esc(r.difficulty || '-')}</td>
+    <td>${esc(r.expected_answer)}</td>
+    <td><span class="badge">${esc(r.intent || '-')}</span></td>
+    <td>${esc(r.expected_chart || '-')}</td>
+    <td class="num">${r.latency_ms}</td>
+    <td>${verdictBadge(r.auto_verdict, false)}</td>
+    <td>${verdictBadge(r.manual_verdict, true)}</td>
+    <td><details><summary>展开</summary>
+      <div class="answer">${esc(r.answer)}</div>
+      ${r.sql ? `<pre>${esc(r.sql)}</pre>` : ''}
+    </details></td>
+  </tr>`).join('');
+}
+
+function renderChart() {
+  const box = $('chart');
+  if (chart) { chart.dispose(); chart = null; }
+  chart = echarts.init(box);
+  const sub = cssVar('--sub'), line = cssVar('--line');
+  const accent = cssVar('--accent'), err = cssVar('--err');
+  const labels = allRows.map(r => 'Q' + r.id);
+  const data = allRows.map(r => ({
+    value: r.latency_ms,
+    itemStyle: { color: r.passed ? accent : err }
+  }));
+  chart.setOption({
+    title: { text: '各题响应耗时 (ms)', left: 12, top: 8, textStyle: { color: sub, fontSize: 13, fontWeight: 'normal' } },
+    grid: { left: 55, right: 20, top: 45, bottom: 30 },
+    tooltip: { trigger: 'axis', formatter: p => {
+      const r = allRows[p[0].dataIndex];
+      return `Q${r.id} ${r.question}<br/>耗时 ${r.latency_ms} ms`;
+    } },
+    xAxis: { type: 'category', data: labels, axisLabel: { color: sub }, axisLine: { lineStyle: { color: line } } },
+    yAxis: { type: 'value', axisLabel: { color: sub }, splitLine: { lineStyle: { color: line } } },
+    series: [{ type: 'bar', data, barMaxWidth: 28 }]
+  });
+}
+
+window.addEventListener('resize', () => { if (chart) chart.resize(); });
+
+async function load() {
+  $('tip').textContent = '加载中…';
+  try {
+    const res = await fetch('/api/eval');
+    const data = await res.json();
+    summary = data.summary;
+    allRows = data.rows || [];
+    $('s-total').textContent = summary.total;
+    $('s-rate').textContent = summary.auto_pass_rate + '%';
+    $('s-auto').textContent = `${summary.auto_passed} / ${summary.auto_judged}`;
+    $('s-manual').textContent = summary.manual_passed;
+    $('s-avg').textContent = summary.avg_latency_ms;
+
+    const types = [...new Set(allRows.map(r => r.type))];
+    const sel = $('f-type');
+    types.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t; opt.textContent = t;
+      sel.appendChild(opt);
+    });
+    $('tip').textContent = `共 ${summary.total} 题，全部通过 ${summary.passed} 题`;
+    renderChart();
+  } catch (e) {
+    $('tip').textContent = '加载失败：' + e.message;
+  }
+  render();
+}
+
+$('f-type').addEventListener('change', render);
+$('f-verdict').addEventListener('change', render);
+$('f-search').addEventListener('input', render);
+
+applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark');
+load();
+</script>
+</body>
+</html>

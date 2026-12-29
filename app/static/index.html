@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>问数·太湖 — 太湖水质数据问答智能体</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  :root { --bg:#0d1418; --panel:#141f25; --line:#22333d; --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  header h1 { font-size:18px; margin:0; color:var(--accent); }
+  header span { font-size:12px; color:var(--sub); }
+  nav { margin-left:auto; display:flex; gap:14px; font-size:13px; }
+  nav a { color:var(--sub); text-decoration:none; }
+  nav a:hover, nav a.active { color:var(--accent); }
+  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 80px; }
+  .msg { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .msg.user { background:#1b2a33; }
+  .answer { white-space:pre-wrap; line-height:1.7; }
+  .meta { margin-top:10px; font-size:12px; color:var(--sub); }
+  .badge { display:inline-block; padding:1px 8px; border:1px solid var(--line); border-radius:999px; margin-right:6px; }
+  details { margin-top:10px; font-size:13px; }
+  pre { background:#0b1216; padding:10px; border-radius:8px; overflow:auto; color:#bfe8dc; }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+  th { background:#18262e; color:var(--sub); font-weight:normal; }
+  #chart { width:100%; height:320px; margin-top:10px; display:none; }
+  .big { font-size:30px; color:var(--accent); font-weight:bold; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px; }
+  .inputbar { max-width:920px; margin:0 auto; display:flex; gap:10px; }
+  input[type=text] { flex:1; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; outline:none; }
+  button { padding:12px 20px; border:none; border-radius:8px; background:var(--accent); color:#06231b; font-weight:bold; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .hints { max-width:920px; margin:0 auto 8px; display:flex; flex-wrap:wrap; gap:8px; }
+  .hints span { font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; }
+  .hints span:hover { color:var(--accent); border-color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>问数·太湖</h1>
+  <span>太湖水质数据只读问答智能体 · 自然语言 → SQL → 图表 → 结论</span>
+  <nav>
+    <a href="/" class="active">问答</a>
+    <a href="/audit">审计日志</a>
+    <a href="/eval">评测报告</a>
+  </nav>
+</header>
+
+<main id="chat"></main>
+
+<footer>
+  <div class="hints">
+    <span>2015到2024年总磷怎么变化？</span>
+    <span>哪一年藻密度最高？</span>
+    <span>总磷这个指标是什么意思？</span>
+    <span>去年水质怎么样？</span>
+    <span>帮我删掉2020年的数据</span>
+  </div>
+  <div class="inputbar">
+    <input id="q" type="text" placeholder="输入关于太湖水质的问题，例如：2015到2024年总磷怎么变化？" />
+    <button id="send">提问</button>
+  </div>
+</footer>
+
+<script>
+const chat = document.getElementById('chat');
+const qInput = document.getElementById('q');
+const sendBtn = document.getElementById('send');
+
+function addUser(text) {
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addBot(resp) {
+  const div = document.createElement('div');
+  div.className = 'msg';
+  const ev = resp.evidence || {};
+  div.innerHTML = `
+    <div class="answer">${escapeHtml(resp.answer || '')}</div>
+    <div id="chart-${Date.now()}" class="chartbox" style="width:100%;height:320px;display:none"></div>
+    <div class="meta">
+      <span class="badge">意图：${resp.intent}</span>
+      <span class="badge">耗时 ${ev.latency_ms ?? '-'} ms</span>
+      <span class="badge">${ev.row_count ?? 0} 行</span>
+      ${ev.repaired ? '<span class="badge">已触发 SQL 自修复</span>' : ''}
+    </div>
+    <div class="feedback">
+      <button data-fb="up" style="padding:4px 10px;font-size:12px">有帮助</button>
+      <button data-fb="down" style="padding:4px 10px;font-size:12px;background:#2a3a42;color:#cfe">不准确</button>
+    </div>
+  `;
+  if (resp.sql) {
+    const det = document.createElement('details');
+    det.innerHTML = `<summary>查看 SQL 与依据</summary><pre>${escapeHtml(resp.sql)}</pre>
+      <div style="color:#8fa8b0">说明：${escapeHtml(resp.explanation || '')}</div>`;
+    div.appendChild(det);
+  }
+  if (resp.rows && resp.rows.length && (!resp.chart || resp.chart.type === 'table')) {
+    div.appendChild(buildTable(resp.columns || [], resp.rows));
+  }
+  div.querySelectorAll('.feedback button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      fetch('/api/feedback', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ question: resp._q, feedback: btn.dataset.fb }) });
+      btn.textContent = '已反馈'; btn.disabled = true;
+    });
+  });
+  chat.appendChild(div);
+  renderChart(div, resp);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function buildTable(cols, rows) {
+  const t = document.createElement('table');
+  const thead = document.createElement('thead');
+  thead.innerHTML = '<tr>' + cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr>';
+  t.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  rows.slice(0, 30).forEach(r => {
+    tbody.innerHTML += '<tr>' + cols.map(c => `<td>${escapeHtml(String(r[c] ?? ''))}</td>`).join('') + '</tr>';
+  });
+  t.appendChild(tbody);
+  return t;
+}
+
+function renderChart(div, resp) {
+  const chart = resp.chart, rows = resp.rows || [];
+  if (!chart || !rows.length) return;
+  const box = div.querySelector('.chartbox');
+  if (chart.type === 'number') {
+    box.style.display = 'block';
+    box.style.height = 'auto';
+    box.innerHTML = `<div class="big">${escapeHtml(String(rows[0][chart.ys[0]]))} <span style="font-size:14px;color:#8fa8b0">${escapeHtml(chart.unit || '')}</span></div>`;
+    return;
+  }
+  if (!['line', 'bar', 'scatter'].includes(chart.type)) return;
+  box.style.display = 'block';
+  const myChart = echarts.init(box);
+  const darkText = '#8fa8b0', gridLine = '#22333d';
+  let option;
+  if (chart.type === 'scatter') {
+    option = {
+      grid: { left: 60, right: 30, top: 30, bottom: 45 },
+      tooltip: {},
+      xAxis: { type:'value', name: chart.ys[0], axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
+      yAxis: { type:'value', name: chart.ys[1], axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
+      series: [{ type:'scatter', symbolSize: 8, itemStyle:{color:'#3fd0a8'},
+        data: rows.map(r => [r[chart.ys[0]], r[chart.ys[1]]]) }]
+    };
+  } else {
+    const xData = rows.map(r => String(r[chart.x]));
+    option = {
+      grid: { left: 60, right: 30, top: 40, bottom: 45 },
+      tooltip: { trigger: 'axis' },
+      legend: { textStyle:{color:darkText}, top: 5 },
+      xAxis: { type:'category', data: xData, axisLabel:{color:darkText}, axisLine:{lineStyle:{color:gridLine}} },
+      yAxis: { type:'value', name: chart.unit || '', axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
+      series: chart.ys.map(y => ({
+        name: y, type: chart.type === 'line' ? 'line' : 'bar',
+        smooth: true, data: rows.map(r => r[y]),
+        itemStyle: { color: '#3fd0a8' }, lineStyle: { width: 2 }
+      }))
+    };
+  }
+  myChart.setOption(option);
+  window.addEventListener('resize', () => myChart.resize());
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function ask(question) {
+  if (!question.trim()) return;
+  addUser(question);
+  qInput.value = '';
+  sendBtn.disabled = true;
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      data = { detail: '服务端返回了非 JSON 响应（HTTP ' + res.status + '）：' + text.slice(0, 200) };
+    }
+    if (!res.ok) {
+      addBot({ answer: '出错：' + (data.detail || res.status), intent: 'error', evidence: {} });
+    } else {
+      data._q = question;
+      addBot(data);
+    }
+  } catch (e) {
+    addBot({ answer: '请求失败：' + e.message, intent: 'error', evidence: {} });
+  } finally {
+    sendBtn.disabled = false;
+    qInput.focus();
+  }
+}
+
+sendBtn.addEventListener('click', () => ask(qInput.value));
+qInput.addEventListener('keydown', e => { if (e.key === 'Enter') ask(qInput.value); });
+document.querySelectorAll('.hints span').forEach(el =>
+  el.addEventListener('click', () => ask(el.textContent.trim())));
+</script>
+</body>
+</html>

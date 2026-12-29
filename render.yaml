@@ -1,0 +1,30 @@
+# Render Blueprint：免费 Web Service（Docker 运行时）
+# 使用方式：Render 控制台 → New → Blueprint → 选择本仓库，自动读取本文件
+services:
+  - type: web
+    name: wenshu-taihu
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      # 以下 3 项为敏感信息，不写入仓库，部署时在 Render 控制台手动填写
+      - key: ADMIN_DSN
+        sync: false
+      - key: READONLY_DSN
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      # 以下为公开配置，可按需修改
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com
+      - key: LLM_MODEL
+        value: deepseek-flash
+      - key: MAX_LIMIT
+        value: "1000"
+      - key: STATEMENT_TIMEOUT_MS
+        value: "5000"
+      - key: MAX_REPAIR
+        value: "2"

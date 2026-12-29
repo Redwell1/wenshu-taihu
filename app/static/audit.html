@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>审计日志 — 问数·太湖</title>
+<script>
+  // 提前应用已保存主题，避免首屏闪烁（默认深色）
+  (function () {
+    if (localStorage.getItem('wenshu-theme') === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  })();
+</script>
+<style>
+  :root {
+    --bg:#0d1418; --panel:#141f25; --panel-2:#18262e; --line:#22333d;
+    --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; --warn:#e6a23c; --err:#e06c6c;
+    --code-bg:#0b1216; --code-text:#bfe8dc; --hover:#16232a;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg:#f3f6f7; --panel:#ffffff; --panel-2:#eef3f5; --line:#d5e0e5;
+    --text:#1b2a30; --sub:#5c717a; --accent:#0f9d7a; --warn:#b0741a; --err:#c94a4a;
+    --code-bg:#eef3f5; --code-text:#0e5a47; --hover:#f2f7f8;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif; transition:background .2s, color .2s; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; color:var(--accent); }
+  header span { font-size:12px; color:var(--sub); }
+  nav { margin-left:auto; display:flex; align-items:center; gap:14px; font-size:13px; }
+  nav a { color:var(--sub); text-decoration:none; }
+  nav a:hover, nav a.active { color:var(--accent); }
+  main { max-width:1280px; margin:0 auto; padding:20px 16px 60px; }
+  .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0; }
+  .card .label { font-size:12px; color:var(--sub); }
+  .card .value { font-size:26px; font-weight:bold; color:var(--accent); margin-top:4px; }
+  .card .value.warn { color:var(--warn); }
+  .card .value.err { color:var(--err); }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; font-size:13px; color:var(--sub); }
+  select, button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  .theme-btn { border-radius:999px; padding:4px 12px; font-size:12px; color:var(--sub); white-space:nowrap; }
+  .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  table { border-collapse:collapse; width:100%; font-size:13px; min-width:820px; }
+  th, td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--panel-2); color:var(--sub); font-weight:normal; white-space:nowrap; }
+  tr:hover td { background:var(--hover); }
+  td.num { text-align:right; white-space:nowrap; }
+  td.time { white-space:nowrap; color:var(--sub); font-size:12px; }
+  .badge { display:inline-block; padding:1px 8px; border:1px solid var(--line); border-radius:999px; font-size:12px; white-space:nowrap; }
+  .badge.ok { color:var(--accent); border-color:var(--accent); }
+  .badge.error { color:var(--err); border-color:var(--err); }
+  .badge.repair { color:var(--warn); border-color:var(--warn); }
+  pre { margin:6px 0 0; background:var(--code-bg); padding:8px; border-radius:6px; overflow:auto; color:var(--code-text); font-size:12px; max-height:200px; white-space:pre-wrap; }
+  details summary { cursor:pointer; color:var(--sub); }
+  .empty { text-align:center; color:var(--sub); padding:40px 0; }
+
+  /* 移动端适配 */
+  @media (max-width: 900px) {
+    .cards { grid-template-columns:repeat(2,1fr); gap:10px; }
+    main { padding:14px 10px 40px; }
+    header { padding:12px 14px; gap:8px 12px; }
+    nav { margin-left:0; width:100%; }
+  }
+  @media (max-width: 640px) {
+    header h1 { font-size:16px; }
+    header span { font-size:11px; }
+    .card { padding:10px 12px; }
+    .card .value { font-size:20px; }
+    .toolbar { gap:8px; font-size:12px; }
+    .toolbar label { display:flex; flex-direction:column; gap:4px; flex:1 1 45%; }
+    select { width:100%; font-size:16px; padding:8px 10px; }
+    button { padding:8px 14px; }
+    .theme-btn { font-size:13px; padding:6px 12px; }
+    th, td { padding:6px 7px; font-size:12px; }
+    table { min-width:760px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>问数·太湖</h1>
+  <span>审计日志 · 每次问答的意图 / SQL / 状态 / 耗时全留痕</span>
+  <nav>
+    <a href="/">问答</a>
+    <a href="/audit" class="active">审计日志</a>
+    <a href="/eval">评测报告</a>
+    <button id="theme-toggle" class="theme-btn" type="button">切换浅色</button>
+  </nav>
+</header>
+
+<main>
+  <div class="cards">
+    <div class="card"><div class="label">记录数</div><div class="value" id="s-total">-</div></div>
+    <div class="card"><div class="label">平均耗时 (ms)</div><div class="value" id="s-avg">-</div></div>
+    <div class="card"><div class="label">SQL 自修复次数</div><div class="value warn" id="s-repair">-</div></div>
+    <div class="card"><div class="label">异常 / 拒绝 / 澄清</div><div class="value err" id="s-nonquery">-</div></div>
+  </div>
+
+  <div class="toolbar">
+    <label>意图
+      <select id="f-intent">
+        <option value="">全部</option>
+        <option value="query">query 问数</option>
+        <option value="metric">metric 口径</option>
+        <option value="clarify">clarify 澄清</option>
+        <option value="refuse">refuse 拒答</option>
+      </select>
+    </label>
+    <label>状态
+      <select id="f-status">
+        <option value="">全部</option>
+        <option value="ok">ok</option>
+        <option value="error">error</option>
+      </select>
+    </label>
+    <label>条数
+      <select id="f-limit">
+        <option value="50">最近 50 条</option>
+        <option value="100">最近 100 条</option>
+        <option value="200">最近 200 条</option>
+      </select>
+    </label>
+    <button id="btn-refresh">刷新</button>
+    <span id="tip"></span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>时间</th><th>问题</th><th>意图</th><th>状态</th>
+          <th>自修复</th><th>行数</th><th>耗时 (ms)</th><th>SQL</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const THEME_KEY = 'wenshu-theme';
+let allRows = [];
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtTime(t) {
+  if (!t) return '-';
+  const d = new Date(t);
+  if (isNaN(d)) return t;
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function applyTheme(theme) {
+  if (theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  localStorage.setItem(THEME_KEY, theme);
+  $('theme-toggle').textContent = theme === 'light' ? '切换深色' : '切换浅色';
+}
+
+$('theme-toggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+});
+
+function render() {
+  const fi = $('f-intent').value, fs = $('f-status').value;
+  const rows = allRows.filter(r =>
+    (!fi || r.intent === fi) && (!fs || (r.status || 'ok') === fs));
+
+  const lat = rows.map(r => Number(r.latency_ms) || 0);
+  $('s-total').textContent = rows.length;
+  $('s-avg').textContent = lat.length ? Math.round(lat.reduce((a, b) => a + b, 0) / lat.length) : 0;
+  $('s-repair').textContent = rows.filter(r => r.repaired).length;
+  $('s-nonquery').textContent = rows.filter(r => r.status === 'error' || r.intent !== 'query').length;
+
+  const tb = $('tbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="9" class="empty">暂无审计记录</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(r => {
+    const st = r.status || 'ok';
+    const statusBadge = st === 'ok'
+      ? '<span class="badge ok">ok</span>'
+      : `<span class="badge error">${esc(st)}</span>`;
+    const sqlCell = r.sql_text
+      ? `<details><summary>展开</summary><pre>${esc(r.sql_text)}</pre></details>`
+      : '-';
+    return `<tr>
+      <td class="num">${esc(r.id)}</td>
+      <td class="time">${esc(fmtTime(r.created_at))}</td>
+      <td>${esc(r.question)}</td>
+      <td><span class="badge">${esc(r.intent || '-')}</span></td>
+      <td>${statusBadge}</td>
+      <td>${r.repaired ? '<span class="badge repair">是</span>' : '-'}</td>
+      <td class="num">${esc(r.row_count ?? '-')}</td>
+      <td class="num">${esc(r.latency_ms ?? '-')}</td>
+      <td>${sqlCell}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function load() {
+  $('tip').textContent = '加载中…';
+  try {
+    const res = await fetch('/api/audit?limit=' + $('f-limit').value);
+    allRows = await res.json();
+    $('tip').textContent = `已加载 ${allRows.length} 条 · ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    $('tip').textContent = '加载失败：' + e.message;
+  }
+  render();
+}
+
+$('btn-refresh').addEventListener('click', load);
+$('f-limit').addEventListener('change', load);
+$('f-intent').addEventListener('change', render);
+$('f-status').addEventListener('change', render);
+
+applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark');
+load();
+</script>
+</body>
+</html>
