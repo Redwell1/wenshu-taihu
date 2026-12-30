@@ -187,7 +187,7 @@ function drawChart(box, resp) {
   }
   if (!['line', 'bar', 'scatter'].includes(chart.type)) return;
   box.style.display = 'block';
-  box.style.height = '';
+  box.style.height = '320px';
   const myChart = echarts.init(box);
   let option;
   if (chart.type === 'scatter') {
