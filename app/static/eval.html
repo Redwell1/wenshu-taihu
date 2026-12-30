@@ -8,26 +8,32 @@
 <script>
   // 提前应用已保存主题，避免首屏闪烁（默认深色）
   (function () {
-    if (localStorage.getItem('wenshu-theme') === 'light') {
-      document.documentElement.setAttribute('data-theme', 'light');
+    if (localStorage.getItem('wenshu-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
     }
   })();
 </script>
 <style>
   :root {
+    --bg:#edf5f1; --panel:#ffffff; --panel-2:#e3efe9; --line:#cfe0d8;
+    --text:#163029; --sub:#5a7a70; --accent:#0f9d7a; --warn:#b0741a; --err:#c94a4a;
+    --code-bg:#f0f6f3; --code-text:#0e5a47; --hover:#f2f8f5;
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
     --bg:#0d1418; --panel:#141f25; --panel-2:#18262e; --line:#22333d;
     --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; --warn:#e6a23c; --err:#e06c6c;
     --code-bg:#0b1216; --code-text:#bfe8dc; --hover:#16232a;
     color-scheme: dark;
   }
-  html[data-theme="light"] {
-    --bg:#f3f6f7; --panel:#ffffff; --panel-2:#eef3f5; --line:#d5e0e5;
-    --text:#1b2a30; --sub:#5c717a; --accent:#0f9d7a; --warn:#b0741a; --err:#c94a4a;
-    --code-bg:#eef3f5; --code-text:#0e5a47; --hover:#f2f7f8;
-    color-scheme: light;
-  }
   * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif; transition:background .2s, color .2s; }
+  body::before {
+    content:"问数·太湖"; position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:17vw; font-weight:800; letter-spacing:.12em; color:var(--accent); opacity:.06;
+    pointer-events:none; user-select:none; z-index:0; white-space:nowrap;
+  }
+  header, main { position:relative; z-index:1; }
   header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
   header h1 { font-size:18px; margin:0; color:var(--accent); }
   header span { font-size:12px; color:var(--sub); }
@@ -95,7 +101,7 @@
     <a href="/">问答</a>
     <a href="/audit">审计日志</a>
     <a href="/eval" class="active">评测报告</a>
-    <button id="theme-toggle" class="theme-btn" type="button">切换浅色</button>
+    <button id="theme-toggle" class="theme-btn" type="button">切换深色</button>
   </nav>
 </header>
 
@@ -151,19 +157,19 @@ function cssVar(name) {
 }
 
 function applyTheme(theme) {
-  if (theme === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light');
+  if (theme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
   } else {
     document.documentElement.removeAttribute('data-theme');
   }
   localStorage.setItem(THEME_KEY, theme);
-  $('theme-toggle').textContent = theme === 'light' ? '切换深色' : '切换浅色';
+  $('theme-toggle').textContent = theme === 'dark' ? '切换浅色' : '切换深色';
   if (allRows.length) renderChart();
 }
 
 $('theme-toggle').addEventListener('click', () => {
-  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-  applyTheme(cur === 'light' ? 'dark' : 'light');
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
 });
 
 function verdictBadge(v, isManual) {
@@ -264,7 +270,7 @@ $('f-type').addEventListener('change', render);
 $('f-verdict').addEventListener('change', render);
 $('f-search').addEventListener('input', render);
 
-applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark');
+applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
 load();
 </script>
 </body>

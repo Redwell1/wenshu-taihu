@@ -5,36 +5,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>问数·太湖 — 太湖水质数据问答智能体</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+  (function () {
+    if (localStorage.getItem('wenshu-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  })();
+</script>
 <style>
-  :root { --bg:#0d1418; --panel:#141f25; --line:#22333d; --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; }
+  :root {
+    --bg:#edf5f1; --panel:#ffffff; --panel-2:#e3efe9; --line:#cfe0d8;
+    --text:#163029; --sub:#5a7a70; --accent:#0f9d7a; --warn:#b0741a; --err:#c94a4a;
+    --code-bg:#f0f6f3; --code-text:#0e5a47; --hover:#f2f8f5; --user-bg:#dcefe6;
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    --bg:#0d1418; --panel:#141f25; --panel-2:#18262e; --line:#22333d;
+    --text:#e8f1f2; --sub:#8fa8b0; --accent:#3fd0a8; --warn:#e6a23c; --err:#e06c6c;
+    --code-bg:#0b1216; --code-text:#bfe8dc; --hover:#16232a; --user-bg:#1b2a33;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif; }
-  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  body {
+    margin:0; color:var(--text); font-family:"Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg, #f2f9f5 0%, var(--bg) 45%, #e2f0e8 100%);
+    transition:background .2s, color .2s;
+  }
+  html[data-theme="dark"] body { background:var(--bg); }
+  /* 背景水印 */
+  body::before {
+    content:"问数·太湖"; position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:17vw; font-weight:800; letter-spacing:.12em; color:var(--accent); opacity:.06;
+    pointer-events:none; user-select:none; z-index:0; white-space:nowrap;
+  }
+  header, main, footer { position:relative; z-index:1; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
   header h1 { font-size:18px; margin:0; color:var(--accent); }
   header span { font-size:12px; color:var(--sub); }
-  nav { margin-left:auto; display:flex; gap:14px; font-size:13px; }
+  nav { margin-left:auto; display:flex; align-items:center; gap:14px; font-size:13px; }
   nav a { color:var(--sub); text-decoration:none; }
   nav a:hover, nav a.active { color:var(--accent); }
+  .theme-btn { padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--sub); font-size:12px; cursor:pointer; white-space:nowrap; }
+  .theme-btn:hover { border-color:var(--accent); color:var(--accent); }
   main { max-width: 920px; margin: 0 auto; padding: 20px 16px 80px; }
-  .msg { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
-  .msg.user { background:#1b2a33; }
+  .msg { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; box-shadow:0 2px 10px rgba(15,70,55,.05); }
+  .msg.user { background:var(--user-bg); }
   .answer { white-space:pre-wrap; line-height:1.7; }
   .meta { margin-top:10px; font-size:12px; color:var(--sub); }
   .badge { display:inline-block; padding:1px 8px; border:1px solid var(--line); border-radius:999px; margin-right:6px; }
   details { margin-top:10px; font-size:13px; }
-  pre { background:#0b1216; padding:10px; border-radius:8px; overflow:auto; color:#bfe8dc; }
+  pre { background:var(--code-bg); padding:10px; border-radius:8px; overflow:auto; color:var(--code-text); }
   table { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
   th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
-  th { background:#18262e; color:var(--sub); font-weight:normal; }
+  th { background:var(--panel-2); color:var(--sub); font-weight:normal; }
   #chart { width:100%; height:320px; margin-top:10px; display:none; }
   .big { font-size:30px; color:var(--accent); font-weight:bold; }
   footer { position:fixed; bottom:0; left:0; right:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px; }
   .inputbar { max-width:920px; margin:0 auto; display:flex; gap:10px; }
   input[type=text] { flex:1; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; outline:none; }
-  button { padding:12px 20px; border:none; border-radius:8px; background:var(--accent); color:#06231b; font-weight:bold; cursor:pointer; }
+  input[type=text]:focus { border-color:var(--accent); }
+  button { padding:12px 20px; border:none; border-radius:8px; background:var(--accent); color:#ffffff; font-weight:bold; cursor:pointer; }
+  html[data-theme="dark"] button { color:#06231b; }
   button:disabled { opacity:.5; cursor:not-allowed; }
   .hints { max-width:920px; margin:0 auto 8px; display:flex; flex-wrap:wrap; gap:8px; }
-  .hints span { font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; }
+  .hints span { font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; background:var(--panel); }
   .hints span:hover { color:var(--accent); border-color:var(--accent); }
 </style>
 </head>
@@ -46,6 +80,7 @@
     <a href="/" class="active">问答</a>
     <a href="/audit">审计日志</a>
     <a href="/eval">评测报告</a>
+    <button id="theme-toggle" class="theme-btn" type="button">切换深色</button>
   </nav>
 </header>
 
@@ -130,28 +165,38 @@ function buildTable(cols, rows) {
   return t;
 }
 
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 function renderChart(div, resp) {
+  const box = div.querySelector('.chartbox');
+  box._resp = resp;
+  drawChart(box, resp);
+}
+
+function drawChart(box, resp) {
   const chart = resp.chart, rows = resp.rows || [];
   if (!chart || !rows.length) return;
-  const box = div.querySelector('.chartbox');
+  const sub = cssVar('--sub'), line = cssVar('--line'), accent = cssVar('--accent');
   if (chart.type === 'number') {
     box.style.display = 'block';
     box.style.height = 'auto';
-    box.innerHTML = `<div class="big">${escapeHtml(String(rows[0][chart.ys[0]]))} <span style="font-size:14px;color:#8fa8b0">${escapeHtml(chart.unit || '')}</span></div>`;
+    box.innerHTML = `<div class="big">${escapeHtml(String(rows[0][chart.ys[0]]))} <span style="font-size:14px;color:${sub}">${escapeHtml(chart.unit || '')}</span></div>`;
     return;
   }
   if (!['line', 'bar', 'scatter'].includes(chart.type)) return;
   box.style.display = 'block';
+  box.style.height = '';
   const myChart = echarts.init(box);
-  const darkText = '#8fa8b0', gridLine = '#22333d';
   let option;
   if (chart.type === 'scatter') {
     option = {
       grid: { left: 60, right: 30, top: 30, bottom: 45 },
       tooltip: {},
-      xAxis: { type:'value', name: chart.ys[0], axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
-      yAxis: { type:'value', name: chart.ys[1], axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
-      series: [{ type:'scatter', symbolSize: 8, itemStyle:{color:'#3fd0a8'},
+      xAxis: { type:'value', name: chart.ys[0], axisLabel:{color:sub}, splitLine:{lineStyle:{color:line}} },
+      yAxis: { type:'value', name: chart.ys[1], axisLabel:{color:sub}, splitLine:{lineStyle:{color:line}} },
+      series: [{ type:'scatter', symbolSize: 8, itemStyle:{color:accent},
         data: rows.map(r => [r[chart.ys[0]], r[chart.ys[1]]]) }]
     };
   } else {
@@ -159,19 +204,44 @@ function renderChart(div, resp) {
     option = {
       grid: { left: 60, right: 30, top: 40, bottom: 45 },
       tooltip: { trigger: 'axis' },
-      legend: { textStyle:{color:darkText}, top: 5 },
-      xAxis: { type:'category', data: xData, axisLabel:{color:darkText}, axisLine:{lineStyle:{color:gridLine}} },
-      yAxis: { type:'value', name: chart.unit || '', axisLabel:{color:darkText}, splitLine:{lineStyle:{color:gridLine}} },
+      legend: { textStyle:{color:sub}, top: 5 },
+      xAxis: { type:'category', data: xData, axisLabel:{color:sub}, axisLine:{lineStyle:{color:line}} },
+      yAxis: { type:'value', name: chart.unit || '', axisLabel:{color:sub}, splitLine:{lineStyle:{color:line}} },
       series: chart.ys.map(y => ({
         name: y, type: chart.type === 'line' ? 'line' : 'bar',
         smooth: true, data: rows.map(r => r[y]),
-        itemStyle: { color: '#3fd0a8' }, lineStyle: { width: 2 }
+        itemStyle: { color: accent }, lineStyle: { width: 2, color: accent }
       }))
     };
   }
   myChart.setOption(option);
   window.addEventListener('resize', () => myChart.resize());
 }
+
+// ---- 主题切换（默认浅色藻绿主题，可切深色）----
+const THEME_KEY = 'wenshu-theme';
+function applyTheme(theme) {
+  if (theme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  localStorage.setItem(THEME_KEY, theme);
+  document.getElementById('theme-toggle').textContent = theme === 'dark' ? '切换浅色' : '切换深色';
+}
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+  document.querySelectorAll('.chartbox').forEach(box => {
+    if (!box._resp) return;
+    const inst = echarts.getInstanceByDom(box);
+    if (inst) inst.dispose();
+    box.innerHTML = '';
+    box.style.display = 'none';
+    drawChart(box, box._resp);
+  });
+});
+applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
